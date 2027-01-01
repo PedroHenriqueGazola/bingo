@@ -66,12 +66,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index
 <canvas id="fogos"></canvas>
 <script>
 const $=s=>document.querySelector(s), CHAVE='bingo-virada-90';
+const SEM_PEDRA=[59]; // números que não existem no globo
 let jogo, timer;
 function sorteia(n){return window.crypto&&crypto.getRandomValues?Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*n):Math.floor(Math.random()*n)}
 function novoJogo(){ // B 1-18, I 19-36, N 37-54, G 55-72, O 73-90
   const colunas=[];
   for(let c=0;c<5;c++){
-    const saco=Array.from({length:18},(_,i)=>c*18+i+1), col=[];
+    const saco=Array.from({length:18},(_,i)=>c*18+i+1).filter(n=>!SEM_PEDRA.includes(n)), col=[];
     while(col.length<5) col.push(saco.splice(sorteia(saco.length),1)[0]);
     colunas.push(col.sort((a,b)=>a-b));
   }
@@ -85,6 +86,17 @@ function novoJogo(){ // B 1-18, I 19-36, N 37-54, G 55-72, O 73-90
 function salva(){const s=JSON.stringify(jogo);try{localStorage.setItem(CHAVE,s)}catch(e){}try{window.name=CHAVE+s}catch(e){}}
 function limpa(){try{localStorage.removeItem(CHAVE)}catch(e){}try{window.name=''}catch(e){}}
 function le(s){try{const j=JSON.parse(s);return j&&Array.isArray(j.nums)&&j.nums.length===25&&Array.isArray(j.marcados)?j:null}catch(e){return null}}
+// cartela já salva com número sem pedra: troca só esse número e mantém o resto
+function conserta(j){
+  j.nums.forEach((n,i)=>{
+    if(!SEM_PEDRA.includes(n)) return;
+    const c=i%5, livres=Array.from({length:18},(_,k)=>c*18+k+1).filter(x=>!SEM_PEDRA.includes(x)&&!j.nums.includes(x));
+    const min=i>4?j.nums[i-5]:0, max=i<20?j.nums[i+5]:99, emOrdem=livres.filter(x=>x>min&&x<max), op=emOrdem.length?emOrdem:livres;
+    j.nums[i]=op[sorteia(op.length)];
+    j.marcados=j.marcados.filter(x=>x!==i);
+  });
+  return j;
+}
 function carrega(){
   let s=null;try{s=localStorage.getItem(CHAVE)}catch(e){}
   return le(s)||(window.name.startsWith(CHAVE)?le(window.name.slice(CHAVE.length)):null);
@@ -141,7 +153,7 @@ function fogos(){
   })();
 }
 jogo=carrega();
-if(!jogo) jogo=novoJogo();
+jogo=jogo?conserta(jogo):novoJogo();
 salva();
 desenha();
 </script>
